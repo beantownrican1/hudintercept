@@ -1,4 +1,5 @@
 local hudActive = false
+local closeId = 0
 local lastGunTime = 0
 local COOLDOWN = 5000
 local HUD_KEY = 20
@@ -15,10 +16,6 @@ end
 local function isInGunfight()
     local ped = PlayerPedId()
     local weaponHash = GetSelectedPedWeapon(ped)
-
-    -- if IsPedInAnyVehicle(ped, false) then
-    --     return true
-    -- end
 
     if isWeaponBlocked(weaponHash) then
         lastGunTime = GetGameTimer()
@@ -40,8 +37,13 @@ CreateThread(function()
     while true do
         Wait(0)
 
-        if IsControlJustPressed(0, HUD_KEY) and not hudActive then
-            if isInGunfight() then
+        if IsControlJustPressed(0, HUD_KEY) then
+            if hudActive then
+                -- Allow manual close: cancel the pending auto-close and close HUD
+                closeId = closeId + 1
+                toggleHud()
+                hudActive = false
+            elseif isInGunfight() then
                 BeginTextCommandThefeedPost("STRING")
                 AddTextComponentSubstringPlayerName("You cannot open the HUD right now.")
                 EndTextCommandThefeedPostTicker(false, true)
@@ -49,10 +51,13 @@ CreateThread(function()
                 hudActive = true
                 toggleHud()
 
+                local myId = closeId
                 CreateThread(function()
                     Wait(5000)
-                    toggleHud()
-                    hudActive = false
+                    if myId == closeId then
+                        toggleHud()
+                        hudActive = false
+                    end
                 end)
             end
         end
